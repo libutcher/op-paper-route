@@ -1,6 +1,10 @@
 # PaperRoute
 
-An open-source macOS utility that lets you save a document to 1Password with as little friction as possible. Built on the [1Password JavaScript SDK](https://github.com/1Password/onepassword-sdk-js), with Touch ID authentication from the 1Password desktop app.
+PaperRoute is an experimental macOS utility I built to make it easier to save documents to 1Password.
+
+I wanted to explore how I could use the [1Password JavaScript SDK](https://github.com/1Password/onepassword-sdk-js) to reduce the friction required to archive files in 1Password, using Touch ID for authentication.
+
+I built PaperRoute for personal use. You're welcome to try it out, but it's still under development and hasn't undergone an independent security review.
 
 <p align="left">
   <img src="docs/demo-dark.gif" width="350" alt="PaperRoute connecting to 1Password, receiving a file from Finder, and saving it to a vault, in dark mode">
