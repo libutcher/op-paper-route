@@ -2,9 +2,9 @@
 
 PaperRoute is an experimental macOS utility I built to make it easier to save documents to 1Password.
 
-I wanted to explore how I could use the [1Password JavaScript SDK](https://github.com/1Password/onepassword-sdk-js) to reduce the friction required to archive files in 1Password, using Touch ID for authentication.
+I wanted to explore how I could use the [1Password JavaScript SDK](https://github.com/1Password/onepassword-sdk-js) to reduce the friction required to archive files, using Touch ID with the 1Password desktop app for authentication.
 
-I built PaperRoute for personal use. You're welcome to try it out, but it's still under development and hasn't undergone an independent security review.
+I built PaperRoute for personal use. You're welcome to try it out, but it's still in development and hasn't undergone an independent security review.
 
 <p align="left">
   <img src="docs/demo-dark.gif" width="350" alt="PaperRoute connecting to 1Password, receiving a file from Finder, and saving it to a vault, in dark mode">
@@ -18,9 +18,9 @@ This is an independent project and is not affiliated with, endorsed by, or suppo
 
 - **A menu-bar app.** A paper-plane icon in the menu bar, no Dock icon. Press **Control-Option-P** to open a small utility where you can drop a document, choose a title and vault, then save it in 1Password. Or drop a file directly on the menu-bar icon to start the process.
 - **A Finder Quick Action.** Right-click a file > **Quick Actions** > **Save to 1Password with PaperRoute**, and the utility opens with the file loaded. 
-- **Optional clean-up.** A checkbox moves the original to the Trash once the document is safely in 1Password.
+- **Optional clean-up.** A checkbox moves the original file to the Trash once the document is safely in 1Password.
 
-You approve each PaperRoute session in the 1Password app. PaperRoute lists your vaults and checks item titles in the selected vault for duplicate documents.
+You approve each PaperRoute session in the 1Password desktop app. PaperRoute lists your vaults and checks item titles in the selected vault for duplicate documents.
 
 After saving a document, PaperRoute reads it back from 1Password to verify that it matches the original byte for byte. It doesn't retrieve the contents of other items in your vaults.
 
@@ -49,30 +49,28 @@ When you first open PaperRoute, enter the name of the 1Password account where yo
 2. Enter that name in PaperRoute and select **Continue**. 
 3. Approve the request in 1Password.
 
-Account names are matched without regard to capitalization or apostrophe style, but otherwise must match exactly. PaperRoute can't list your accounts for you.
+1Password controls how long approval lasts. When approval expires, PaperRoute prompts you again the next time it needs access.
 
-1Password controls approval. It lasts while PaperRoute is running, until 1Password locks or ten minutes pass without use. When approval expires, PaperRoute asks again the next time it needs access.
-
-To switch to a different account, select **Choose Account…** from the paper-plane menu-bar icon. PaperRoute forgets the current account and prompts you to enter a new account name. 
+To switch to a different account, navigate to the menu bar, select the paper-plane icon, then select **Choose Account…**. PaperRoute forgets the current account and prompts you to enter a new account name. 
 
 ## Step 3: Save a document
 
-PaperRoute can currently save one document at a time. Support for multiple document upload is coming in a future update. Files are limited to 14MB.
+PaperRoute can currently save one document at a time. Support for multiple document upload is coming in a future update. Files are limited to 14MB. Saved documents are tagged `paper-route`.
 
-If a document with the same title is already in the vault, PaperRoute asks before saving another. Saved documents are tagged `paper-route`.
+If the vault already has a document with the same title saved in it, PaperRoute asks before saving another. 
 
-If you choose to move the file to trash, the file is moved only after the document has been read back from 1Password and matched byte for byte, and only if it hasn't changed since it was read. It goes to the Trash, not deleted, so it can be recovered. PaperRoute remembers this setting.
+You can choose to move the file to the Trash. PaperRoute only moves the file to the Trash after the document has been read back from 1Password and matched byte for byte, and only if the original file hasn't changed since it was read. PaperRoute remembers this setting for future use.
 
 ### From the app
 
 1. Drop the document you want to upload into the app, or choose a file to save in 1Password.
-2. Choose a title for the new item in 1Password, like `Dentist Receipt, March 2026`. PaperRoute uses the file name if left blank.
-3. (Optional) Select the checkbox to "Move the original to the Trash after saving" if you want to delete the original file. 
+2. Enter a title for the new item in 1Password, like `Dentist Receipt, March 2026`. PaperRoute uses the file name if left blank.
+3. (Optional) Select the checkbox "Move the original to the Trash after saving" if you want to delete the original file. 
 4. Select **Save to 1Password**. A new item with the file will be added to the vault. 
 
 ### From Finder
 
-After you turn on the Finder Quick Action from the PaperRoute menu-bar icon:
+After you [turn on the Finder Quick Action](#step-1-install-paperroute) from the PaperRoute menu-bar icon:
 
 1. Open Finder and navigate to the file you want to save in 1Password. 
 2. Right-click the file and select **Quick Actions** > **Save to 1Password with PaperRoute**.
@@ -106,7 +104,7 @@ PAPER_ROUTE_USER_DATA=/tmp/pr-test npm start   # run with separate settings, e.g
 
 ### Live test
 
-The live test connects to the real 1Password app, prompts you for approval, creates a small document in the vault specified by `PAPER_ROUTE_TEST_VAULT` (default `PaperRouteTest`), and deletes it again. Run it only when you're ready to use that vault:
+The live test connects to the real 1Password app, prompts you for approval, creates a small document in the vault specified by `PAPER_ROUTE_TEST_VAULT` (default `PaperRouteTest`), and deletes it again. 
 
 ```sh
 PAPER_ROUTE_LIVE=1 npm test
@@ -114,7 +112,7 @@ PAPER_ROUTE_LIVE=1 npm test
 
 ### Testing the core from the command line
 
-A small CLI exercises the core library (`src/core/`) against the real 1Password app without the window, which is useful when changing the save logic or chasing an SDK behaviour.
+A small CLI exercises the core library (`src/core/`) against the real 1Password app without the utility window, which is useful when changing the save logic or identifying an SDK behaviour.
 
 ```sh
 export PAPER_ROUTE_ACCOUNT="<account name as shown in the 1Password sidebar>"
@@ -124,9 +122,9 @@ npm run save -- ~/Downloads/receipt.pdf --vault PaperRouteTest
 npm run save -- scan.pdf --vault "YOUR_VAULT_ID" --title "Dentist, March" --tag receipts
 ```
 
-Replace `<account name as shown in the 1Password sidebar>` with your account name and `YOUR_VAULT_ID` with a vault ID from `npm run vaults`. The first call prompts for approval in the 1Password app. If two vaults share a name, `--vault` must be the ID. A second document with the same title in the same vault is refused unless you pass `--allow-duplicate`. Every failure prints as one line with its error code, the same codes the window switches on.
+Replace `<account name as shown in the 1Password sidebar>` with your account name and `YOUR_VAULT_ID` with a vault ID. The first call prompts for approval in the 1Password app. If two vaults share a name, `--vault` must be the ID. A second document with the same title in the same vault is refused unless you pass `--allow-duplicate`. Every failure prints as one line with its error code, the same codes the window switches on.
 
-If Electron starts and immediately exits with an error about `app` being undefined, `ELECTRON_RUN_AS_NODE` is set in your shell (VS Code's terminal sets it). `npm start` clears it; to run Electron by hand, use `env -u ELECTRON_RUN_AS_NODE npx electron .`. The packaged app ignores the variable.
+If Electron starts and immediately exits with an error about `app` being undefined, `ELECTRON_RUN_AS_NODE` is set in your shell (VS Code's terminal sets it). `npm start` clears it. To run Electron manually, use `env -u ELECTRON_RUN_AS_NODE npx electron .`. The packaged app ignores the variable.
 
 ### Layout
 
