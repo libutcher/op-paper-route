@@ -22,7 +22,7 @@ This is an independent project and is not affiliated with, endorsed by, or suppo
 
 You approve each PaperRoute session in the 1Password desktop app. PaperRoute lists your vaults and checks item titles in the selected vault for duplicate documents.
 
-After saving a document, PaperRoute reads it back from 1Password to verify that it matches the original byte for byte. It doesn't retrieve the contents of other items in your vaults.
+After saving a document, PaperRoute reads it back from 1Password to verify that it matches the uploaded bytes. It doesn't retrieve the contents of other items in your vaults.
 
 ## Requirements
 
@@ -59,14 +59,15 @@ PaperRoute can currently save one document at a time. Support for multiple docum
 
 If the vault already has a document with the same title saved in it, PaperRoute asks before saving another. 
 
-You can choose to move the file to the Trash. PaperRoute only moves the file to the Trash after the document has been read back from 1Password and matched byte for byte, and only if the original file hasn't changed since it was read. PaperRoute remembers this setting for future use.
+You can choose to move the file to the Trash. PaperRoute only moves the file to the Trash after the document has been read back from 1Password and matched byte for byte, and only if the original file's size and modification time still match the values recorded before the save. PaperRoute remembers this setting for future use.
 
 ### From the app
 
 1. Drop the document you want to upload into the app, or choose a file to save in 1Password.
-2. Enter a title for the new item in 1Password, like `Dentist Receipt, March 2026`. PaperRoute uses the file name if left blank.
-3. (Optional) Select the checkbox "Move the original to the Trash after saving" if you want to delete the original file. 
-4. Select **Save to 1Password**. A new item with the file will be added to the vault. 
+2. Enter a name for the new item in 1Password, like `Dentist Receipt, March 2026`. PaperRoute uses the file name if left blank.
+3. Choose the vault where you want to save the document.
+4. (Optional) Select the checkbox "Move the original to the Trash after saving" if you want to delete the original file. 
+5. Select **Save to 1Password**. A new item with the file will be added to the vault. 
 
 ### From Finder
 
@@ -83,6 +84,74 @@ After you [turn on the Finder Quick Action](#step-1-install-paperroute) from the
 - **If you see "PaperRoute can't find the 1Password account … any more."** The account was renamed or signed out of 1Password. Check its name at the top of the 1Password sidebar and enter it again.
 
 PaperRoute stores your account name, last-used vault ID, and Trash preference in `~/Library/Application Support/paper-route/settings.json`. No passwords, authentication tokens, or document contents are stored in this file.
+
+## Design decisions
+
+### Limit the authority of the interface
+
+PaperRoute separates responsibility for uploading files across two processes:
+
+- A renderer process that handles the file drop interface, controls, and status messages. The interface needs to be able to ask the utility to save a file to 1Password, but doesn't need to be able to reach 1Password or the filesystem.
+- The main process that handles privileged operations, including communicating with 1Password, reading files, and moving files to the Trash.
+
+A preload script runs in an isolated JavaScript context within the renderer process. It exposes a small set of functions under `window.paperRoute`, allowing the interface to request specific operations without giving it direct access to the underlying APIs.
+
+When the user presses Save, the renderer makes a request like this:
+
+```js
+window.paperRoute.save({
+  filePath: "/Users/lucy/Downloads/receipt.pdf",
+  vaultId: "example-vault-id",
+  title: "Receipt",
+  allowDuplicate: false
+})
+```
+
+The preload script forwards the request:
+
+```js
+save: (args) => ipcRenderer.invoke(CH.save, args),
+```
+
+Electron delivers the request to the main process and returns its reply through interprocess communication (IPC).
+
+Before acting on a request, the main process checks that it comes from the expected page and validates its arguments. These checks can reject malformed requests, but can't establish that the user actually initiated the operation.
+
+The 1Password software development kit (SDK) client stays in the main process. The renderer receives item details and the original's status, or an error it can act on.
+
+The trade-off is additional implementation complexity. Each new privileged operation requires an agreed request format, a handler, and a way to communicate failures. In return, the interface doesn't need unrestricted access to the capabilities used to implement those operations.
+
+### Treat filenames as data 
+
+The interface treats filenames as plain text rather than HTML. 
+
+The renderer displays the filename using:
+
+```js
+fileNameEl.textContent = name
+```
+
+### Verify the saved copy 
+
+A successful creation response alone doesn't establish that the vault contains the intended file contents. PaperRoute verifies the saved data before treating the copy as complete.
+
+After creating a Document, PaperRoute reads its contents back from 1Password and compares every byte with the in-memory copy of the local file.
+
+If PaperRoute can't retrieve the contents, or if the bytes differ, it attempts to remove the newly created item and retains the original. If removal also fails, the error reports that the item needs manual cleanup.
+
+Reading the contents back introduces an additional operation, but it allows PaperRoute to check the actual saved data rather than relying solely on the result of the creation request.
+
+This verification establishes whether the vault contains the bytes PaperRoute intended to save. It doesn't establish whether those bytes still represent the current file on the Mac.
+
+### Check the original file before removing it
+
+Removing a file immediately after verifying its vault copy could result in data loss if the user edited the original during the save.
+
+To avoid this, PaperRoute compares the file's size and modification time with the values recorded before the save before it moves the file to the Trash. It also checks the file size against the uploaded byte count.
+
+If PaperRoute detects a change or can't retrieve the metadata, it retains the original.
+
+These checks can detect changes to the file's size or modification time, but can't detect edits that preserve both values.
 
 ## Development
 
